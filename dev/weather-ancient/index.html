@@ -151,7 +151,6 @@ vec2 map(vec3 p){
   float id = 1.0;
   float wallsW = 8.2 + 1.2*sin(p.z*0.11) + 0.35*sin(p.z*0.29);
   float dWall = wallsW - abs(p.x);
-  dWall += 0.02*sin(p.y*9.0) + 0.012*sin(p.z*0.55 + p.y*0.2);
   float dCeil = 16.8 - p.y;
   float dFloor = p.y + 1.7;
   float dRock = min(dWall, min(dCeil, dFloor));
