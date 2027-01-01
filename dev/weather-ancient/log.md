@@ -2,4 +2,8 @@
 
 ## Round 0
 
-Renamed off a made-up place name. First engine: facade, guardians, canyon, flood, rain, lightning, doorway light.
+First engine. Mobile forced q=0. FBM inside the SDF. Door carved after the uncut cliff was already in the scene, so the doorway never opened.
+
+## Round 1
+
+Cheap mobile quality off. No noise in the distance field. Door actually cut. Closer camera, stronger door glow, more exposure. Refresh the same link.
