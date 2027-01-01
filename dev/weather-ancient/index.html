@@ -139,24 +139,6 @@ float flutedCol(vec3 p, float h, float r){
   return min(min(shaft, base), min(min(neck, cap), cav));
 }
 
-float statue(vec3 p){
-  p.y -= 0.15;
-  float seat = sdBox(p-vec3(0,0.9,0.05), vec3(1.15,0.9,0.95));
-  float lap = sdBox(p-vec3(0,1.35,0.75), vec3(0.95,0.34,0.72));
-  float torso = smin(
-    sdBox(p-vec3(0,2.7,0.02), vec3(0.82,1.2,0.5)),
-    sdBox(p-vec3(0,3.35,0.0), vec3(1.02,0.28,0.46)), 0.16);
-  float head = sdBox(p-vec3(0,4.28,0.2), vec3(0.38,0.44,0.36));
-  float nemes = smin(
-    sdBox(p-vec3(0,4.62,0.04), vec3(0.62,0.28,0.52)),
-    sdBox(p-vec3(0,4.28,-0.34), vec3(0.58,0.58,0.16)), 0.1);
-  float beard = sdBox(p-vec3(0,3.86,0.5), vec3(0.17,0.3,0.15));
-  float arms = min(
-    sdBox(p-vec3(-1.02,2.22,0.52), vec3(0.2,0.22,0.72)),
-    sdBox(p-vec3( 1.02,2.22,0.52), vec3(0.2,0.22,0.72)));
-  return min(min(min(seat,lap), min(torso,head)), min(min(nemes,beard), arms));
-}
-
 float dentils(vec3 p, float y, float z, float w){
   float x = p.x;
   float cell = 0.38;
@@ -169,7 +151,7 @@ vec2 map(vec3 p){
   float id = 1.0;
   float wallsW = 8.2 + 1.2*sin(p.z*0.11) + 0.35*sin(p.z*0.29);
   float dWall = wallsW - abs(p.x);
-  dWall += 0.045*sin(p.y*3.4 + 0.25*sin(p.z*0.5));
+  dWall += 0.02*sin(p.y*9.0) + 0.012*sin(p.z*0.55 + p.y*0.2);
   float dCeil = 16.8 - p.y;
   float dFloor = p.y + 1.7;
   float dRock = min(dWall, min(dCeil, dFloor));
@@ -227,28 +209,14 @@ vec2 map(vec3 p){
   }
   dCut = min(dCut, steps);
 
-  float dStat = min(
-    statue(p-vec3(-3.05,1.2,2.85)),
-    statue(p-vec3( 3.05,1.2,2.85)));
-  vec3 fp = p - vec3(-5.4, 0.6, 5.3);
-  fp.yz = mat2(0.8,-0.6,0.6,0.8)*fp.yz;
-  dStat = min(dStat, sdCylX(fp, 2.8, 0.36));
-
   dCut = smin(dCut, dCliff, 0.18);
 
   if(uGray > 0.5){
-    float d = dCut;
-    id = 2.0;
-    if(dStat < d){ d = dStat; id = 3.0; }
-    return vec2(d,id);
+    return vec2(dCut, 2.0);
   }
 
   float d = min(dRock, dCut);
   id = (dCut < dRock) ? 2.0 : 1.0;
-  if(dStat < d){ d = dStat; id = 3.0; }
-
-  float inner = sdBox(p-vec3(0.0,3.9,-1.7), vec3(1.2,2.55,1.55));
-  if(inner < d){ d = inner; id = 4.0; }
   return vec2(d,id);
 }
 
@@ -334,12 +302,11 @@ vec3 brdf(vec3 alb, float rough, vec3 F0, vec3 n, vec3 v, vec3 l, vec3 lcol, flo
 vec3 stoneAlb(float id, vec3 p, float wet){
   if(id > 3.5) return vec3(0.65, 0.28, 0.07);
   float bands = 0.5+0.5*sin(p.y*4.8 + 1.6*vnoise(p*vec3(0.12,0.22,0.12)));
-  vec3 a = mix(vec3(0.28,0.14,0.075), vec3(0.52,0.32,0.16), bands);
-  a *= 0.82 + 0.18*vnoise(p*2.2);
+  vec3 a = mix(vec3(0.30,0.18,0.11), vec3(0.50,0.34,0.20), bands);
+  a *= 0.78 + 0.22*vnoise(p*2.2);
   float cracks = smoothstep(0.62, 0.78, vnoise(p*vec3(1.8,0.4,1.8)));
   a *= 1.0 - 0.35*cracks;
-  if(id > 2.5) a = mix(vec3(0.36,0.22,0.13), vec3(0.14,0.08,0.05), 0.45);
-  vec3 wetA = a * vec3(0.22,0.21,0.2);
+  vec3 wetA = a * vec3(0.16,0.17,0.18);
   return mix(a, wetA, wet);
 }
 
@@ -357,7 +324,7 @@ vec3 shade(vec3 p, vec3 n, vec3 rd, float id, float tHit, float time){
   float occ = ao(p, n);
 
   vec3 moonDir = normalize(vec3(0.42, 0.74, 0.28));
-  vec3 moonCol = vec3(0.55, 0.66, 0.92) * 2.4;
+  vec3 moonCol = vec3(0.7, 0.78, 0.95) * 5.2;
   float moonSh = 0.18 + 0.82*shadow(p+n*0.035, moonDir, 22.0);
   vec3 lin = brdf(alb, rough, F0, n, v, moonDir, moonCol*moonSh*occ, dot(n,moonDir));
 
@@ -367,11 +334,11 @@ vec3 shade(vec3 p, vec3 n, vec3 rd, float id, float tHit, float time){
   float boltSh = 0.2 + 0.8*shadow(p+n*0.035, boltDir, 24.0);
   lin += brdf(alb, rough, F0, n, v, boltDir, boltCol*boltSh, dot(n,boltDir));
 
-  vec3 doorPos = vec3(0.0, 3.95, -0.35);
+  vec3 doorPos = vec3(0.0, 3.6, -2.1);
   vec3 toD = doorPos - p;
   float dd = length(toD);
   vec3 doorDir = toD/max(dd,0.001);
-  vec3 doorCol = vec3(1.0, 0.46, 0.12) * (18.0 / (1.0 + dd*dd*0.07));
+  vec3 doorCol = vec3(1.0, 0.58, 0.22) * (6.5 / (1.0 + dd*dd*0.12));
   float doorSh = 0.28 + 0.72*shadow(p+n*0.035, doorDir, min(dd, 11.0));
   lin += brdf(alb, rough, F0, n, v, doorDir, doorCol*doorSh, dot(n,doorDir));
 
@@ -382,7 +349,7 @@ vec3 shade(vec3 p, vec3 n, vec3 rd, float id, float tHit, float time){
   lin += env * F_Schlick(max(dot(n,v),0.0), F0) * mix(0.04, 0.35, 1.0-rough) * occ;
 
   if(id > 3.5){
-    lin += vec3(3.2, 1.15, 0.28) * (0.8+0.2*sin(time*2.2));
+    lin += vec3(2.2, 0.9, 0.22);
   }
 
   return lin;
@@ -390,7 +357,7 @@ vec3 shade(vec3 p, vec3 n, vec3 rd, float id, float tHit, float time){
 
 vec3 volume(vec3 ro, vec3 rd, float tHit, float time){
   float bolt = lightningAmt(time);
-  vec3 doorPos = vec3(0.0, 3.95, 0.1);
+  vec3 doorPos = vec3(0.0, 3.6, -2.1);
   vec3 moonDir = normalize(vec3(0.42, 0.74, 0.28));
   vec3 acc = vec3(0.0);
   float transm = 1.0;
@@ -400,14 +367,14 @@ vec3 volume(vec3 ro, vec3 rd, float tHit, float time){
     if(i>=n) break;
     float t = (float(i)+0.4)*dt;
     vec3 p = ro + rd*t;
-    float dens = 0.042 * exp(-p.y*0.11);
-    dens *= 1.0 + 0.55*bolt;
-    dens *= 0.75 + 0.45*vnoise(p*0.13 + vec3(0.0, time*0.04, 0.0));
+    float dens = 0.022 * exp(-p.y*0.08);
+    dens *= 1.0 + 0.9*bolt;
+    dens *= 0.8 + 0.35*vnoise(p*0.13 + vec3(0.0, time*0.04, 0.0));
     vec3 toD = doorPos - p;
-    float att = 7.0 / (1.0 + dot(toD,toD)*0.09);
-    vec3 scat = vec3(1.0,0.5,0.16)*att;
-    scat += vec3(0.45,0.55,0.75)*0.35;
-    scat += vec3(0.75,0.84,1.0)*bolt*1.8;
+    float att = 1.1 / (1.0 + dot(toD,toD)*0.16);
+    vec3 scat = vec3(1.0,0.55,0.22)*att;
+    scat += vec3(0.35,0.42,0.55)*0.55;
+    scat += vec3(0.7,0.8,1.0)*bolt*2.4;
     acc += transm * dens * scat * dt;
     transm *= exp(-dens*1.4*dt);
   }
@@ -483,27 +450,24 @@ vec3 render(vec2 uv, float time){
     vec3 waterAlb = vec3(0.03, 0.022, 0.016);
     vec3 spec = brdf(waterAlb, 0.045, vec3(0.18), n, -rd, normalize(vec3(0.42,0.74,0.28)), vec3(0.6,0.72,1.0)*2.0, dot(n,normalize(vec3(0.42,0.74,0.28))));
     spec += vec3(0.85,0.92,1.0)*bolt*pow(max(dot(n,normalize(vec3(-0.12,1.0,0.16)-rd)),0.0), 24.0)*2.0;
-    float foam = exp(-2.2*abs(p.z-7.1))*0.6
-      + exp(-1.7*length(p.xz-vec2(-3.05,2.9)))*0.45
-      + exp(-1.7*length(p.xz-vec2( 3.05,2.9)))*0.45
-      + exp(-1.3*length(p.xz-vec2(-5.4,5.3)))*0.5;
-    col = mix(waterAlb, refl, fres) + spec;
-    col = mix(col, vec3(0.55,0.5,0.42), clamp(foam,0.0,0.8));
+    float foam = exp(-10.0*abs(p.z-7.35)) * smoothstep(6.4, 4.8, abs(p.x)) * 0.28;
+    col = mix(waterAlb, refl, fres) + spec*0.35;
+    col = mix(col, vec3(0.38,0.34,0.28), clamp(foam,0.0,0.45));
     col += volume(ro, rd, tWater, time);
   } else {
     col += volume(ro, rd, 28.0, time);
   }
 
   if(uGray < 0.5){
-    col += vec3(0.7,0.76,0.85)*rain(uv, time)*0.28;
-    col += vec3(0.8,0.85,0.95)*rain(uv*1.6+vec2(8.0,3.0), time*1.2)*0.12;
+    col += vec3(0.7,0.76,0.85)*rain(uv, time)*0.14;
+    col += vec3(0.8,0.85,0.95)*rain(uv*1.6+vec2(8.0,3.0), time*1.2)*0.06;
   }
 
-  col *= 1.35;
+  col *= 1.15;
   col = aces(col);
-  col = pow(max(col,0.0), vec3(0.95));
-  col *= 0.985 + 0.015*hash21(uv*uRes + time);
-  col *= 1.0 - 0.36*dot(uv,uv);
+  col = pow(max(col,0.0), vec3(0.96));
+  col *= 0.988 + 0.012*hash21(uv*uRes + time);
+  col *= 1.0 - 0.28*dot(uv,uv);
   return col;
 }
 
@@ -570,11 +534,11 @@ function len(a){ return Math.hypot(a[0], a[1], a[2]); }
 function norm(a){ const l = len(a)||1; return [a[0]/l, a[1]/l, a[2]/l]; }
 
 const KEYS = [
-  { t: 0.0,  pos: [0.55, 2.15, 17.8], ta: [0.0, 6.4, 0.8] },
-  { t: 7.0,  pos: [-2.4, 3.2, 12.4],  ta: [0.15, 7.0, 0.5] },
-  { t: 13.5, pos: [0.2, 1.55, 8.1],   ta: [0.0, 5.2, 0.3] },
-  { t: 19.0, pos: [2.1, 3.6, 14.0],   ta: [-0.2, 8.2, 0.4] },
-  { t: 24.0, pos: [0.55, 2.15, 17.8], ta: [0.0, 6.4, 0.8] },
+  { t: 0.0,  pos: [1.4, 3.4, 26.5], ta: [0.0, 7.2, 1.0] },
+  { t: 7.0,  pos: [-4.2, 4.6, 22.0], ta: [0.2, 7.8, 0.6] },
+  { t: 13.5, pos: [0.3, 2.3, 18.5],  ta: [0.0, 6.4, 0.5] },
+  { t: 19.0, pos: [3.6, 5.0, 23.5],  ta: [-0.3, 8.4, 0.4] },
+  { t: 24.0, pos: [1.4, 3.4, 26.5], ta: [0.0, 7.2, 1.0] },
 ];
 
 function camAt(t){
@@ -595,7 +559,7 @@ function camAt(t){
 const look = { yaw: 0, pitch: 0, active: false };
 let exploring = false;
 const keys = Object.create(null);
-const explorePos = [0.55, 2.15, 17.8];
+const explorePos = [1.4, 3.4, 26.5];
 
 window.addEventListener("keydown", (e) => {
   keys[e.code] = true;
@@ -680,7 +644,7 @@ function frame(now){
   gl.uniform3f(U.camFwd, cam.fwd[0], cam.fwd[1], cam.fwd[2]);
   gl.uniform3f(U.camRight, cam.right[0], cam.right[1], cam.right[2]);
   gl.uniform3f(U.camUp, cam.up[0], cam.up[1], cam.up[2]);
-  gl.uniform1f(U.fov, 0.62);
+  gl.uniform1f(U.fov, 0.72);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   const ms = dt*1000;
